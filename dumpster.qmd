@@ -1,0 +1,136 @@
+
+
+
+# Suburb and Possum if needed
+```{r}
+#| eval: false
+#| label: suburb-and-possum-data
+
+# Get postcode data
+suburbs <- strayr::read_absmap("suburb2021")
+
+# Select just 10 or so around me
+nearby_suburbs <- c("South Yarra",
+                    "South Melbourne", 
+                    "Toorak",
+                    "Melbourne", 
+                    "Richmond", 
+                    "Prahran",
+                    "Windsor",
+                    "Middle Park",
+                    "Albert Park",
+                    "Cremorne",
+                    "Burnley",
+                    "Southbank")
+
+# clean data to just local suburbs
+my_suburbs <- suburbs |> 
+  filter(state_name_2021 == "Victoria") |>
+  mutate(suburb_name_2021 = str_remove(suburb_name_2021, " \\(Vic.\\)")) |>
+  filter(suburb_name_2021 %in% nearby_suburbs) |>
+  mutate(plot_long = cent_long,
+         plot_lat = cent_lat)
+
+# EDIT SOME SUBURB LABELS
+# Melbourne
+my_suburbs$plot_lat[4] <- my_suburbs$plot_lat[4] + 0.01
+my_suburbs$plot_long[4] <- my_suburbs$plot_long[4] - 0.005
+# Prahan
+my_suburbs$plot_lat[6] <- my_suburbs$plot_lat[6] + 0.001
+# Albert Park
+my_suburbs$plot_lat[1] <- my_suburbs$plot_lat[1] + 0.001
+my_suburbs$plot_long[1] <- my_suburbs$plot_long[1] - 0.008
+# South Melbourne
+my_suburbs$plot_long[8] <- my_suburbs$plot_long[8] + 0.001
+
+save(my_suburbs, file="session2/data/my_suburbs.rda")
+# load ALA data
+load("session2/data/my_suburbs.rda")
+
+# Suburb plot
+my_suburbs |>
+  ggplot() +
+  geom_sf(aes(fill=suburb_name_2021), alpha=0.7) +
+  theme_minimal() +
+  geom_text(aes(y=plot_lat, x=plot_long, label = suburb_name_2021), size=1.2) +
+  scale_fill_brewer(palette = "Set3") +
+  xlab("Longitude") + ylab("Latitude") +
+  theme(legend.position = "none")
+
+# Get possom and magpie data
+# Animal Data (or ALA)
+library(galah)
+
+# Set up with email
+galah_config(email = "harriet.mason1@monash.edu",
+             password = "ds8AKy&zEtYNO4",
+             atlas = "Australia")
+
+# Common Brushtail Possum - Trichosurus vulpecula
+# Common Ringtail Possum - Pseudocheirus peregrinus
+# Australian Magpie - Gymnorhina tibicen
+# Magpie-Lark - Grallina cyanoleuca
+scientific_names <- c("Trichosurus vulpecula", "Pseudocheirus peregrinus")
+common_names <- c("Common Brushtail Possum", "Common Ringtail Possum")
+
+# Download ALA data
+ala_data <- galah_call() |>
+  identify(scientific_names) |>
+  filter(year >= 2015) |>
+  select(group = "basic") |>
+  collect()
+
+ala_tidy <- ala_data |>
+  filter(str_starts(scientificName, "Trichosurus") | str_starts(scientificName, "Pseudocheirus"))|>
+  select(scientificName, decimalLatitude, decimalLongitude, eventDate)
+
+#save(ala_data, file="session2/data/ala_data.rda")
+
+# check number of files
+# just grab some of the variables
+check <- ala_tidy |>
+  filter(between(decimalLatitude, -37.86016, -37.79806),
+         between(decimalLongitude, 144.9408, 145.0327)) |>
+  st_as_sf(coords = c("decimalLongitude", "decimalLatitude"), crs = subs_crs)
+
+
+# check data over suburb data
+ggplot() +
+  geom_sf(data=my_suburbs) +
+  geom_sf(data = check)
+
+# load ALA data
+load("session2/data/ala_data.rda")
+
+ggplot(data=ala_tidy) +
+  geom_point(aes(x=decimalLongitude, y=decimalLatitude), alpha=0.1)
+
+# just grab some of the variables
+check <- ala_tidy |>
+  filter(between(decimalLatitude, -37.86016, -37.79806),
+         between(decimalLongitude, 144.9408, 145.0327)) |>
+  st_as_sf(coords = c("decimalLongitude", "decimalLatitude"), crs = subs_crs)
+
+# check data
+ggplot() +
+  geom_sf(data=bosco_data) +
+  geom_sf(data = check)
+
+# Combine suburb to possum data
+genLatitude <- runif(100,-37.86016, -37.79806) #noise
+genLongitude <-  runif(100, 144.9408, 145.0327) #noise
+
+# get suburb CRS
+subs_crs <- st_crs(my_suburbs)
+
+# Convert possum data to SF object
+point_data <- generated_point |>
+  st_as_sf(coords = c("decimalLongitude", "decimalLatitude"),
+             crs = subs_crs)
+
+# Combine suburb and possum data
+bosco_data <- st_join(my_suburbs, point_data) |>
+    na.omit()
+
+```
+

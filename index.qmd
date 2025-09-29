@@ -1,26 +1,20 @@
 ---
-title: "Session 2: Incorporating uncertainty into spatial data visualisations"
-author: 
-  - name: "Harriet Mason, Dianne Cook"
-institute: "Department of Econometrics and Business Statistics, Monash University, Australia."
+title: "Visualising uncertainty with ggdibbler"
+author: "Harriet Mason, Dianne Cook, Sarah Goodwin, Susan Vanderplas"
+institute: "Monash University, Australia"
 format: 
-  revealjs:
-    theme: [default, _extensions/EmilHvitfeldt/letterbox/letterbox.scss, _extensions/numbats/monash/assets/monash.scss, _extensions/mitchelloharawild/custom-callouts/resources/css/custom-callouts.scss]
-    css: [style/custom.css]
-    include-after-body: _extensions/EmilHvitfeldt/letterbox/theme.html
-    width: 1280
-    height: 750
-    slide-number: c/t
+  revealjs: 
+    theme: simple
+    slide-number: true
     embed-resources: true
-title-slide-attributes: 
-  data-background-image: "_extensions/numbats/monash/images/bg-10.png"
-  data-background-size: contain
-  data-background-position: "justify"
-template-partials:
-  - style/title-slide.html 
-footer: "[Visualising uncertainty]"
+    fig-align: center
 editor_options: 
   chunk_output_type: console
+title-slide-attributes:
+  data-background-image: images/gglogo1.jpg
+  data-background-size: contain
+  data-background-opacity: "0.2"
+  smaller: true
 ---
 
 ```{r}
@@ -33,17 +27,6 @@ options(width = 65)
 # set plot defaults
 ggplot2::theme_set(ggplot2::theme_gray(base_size = 14))
 
-# set figure parameters for knitr
-# knitr::opts_chunk$set(
-#   out.width = "80%",
-#   fig.width = 8,        # 7" width
-#   fig.asp = 0.618,      # the golden ratio
-#   fig.retina = 3,       # dpi multiplier for displaying HTML output on retina
-#   fig.align = "center", # center align figures
-#   dpi = 300,             # higher dpi, sharper image
-#   code.line.numbers = FALSE,
-#   comment = " "
-# )
 
 knitr::opts_chunk$set(
   fig.width = 5,
@@ -63,280 +46,867 @@ options(
   dplyr.print_min = 6, 
   dplyr.print_max = 6
 )
-```
 
-```{r}
+options(digits=3, 
+        repr.plot.width=15,
+        repr.plot.height=8)
+
 library(tidyverse)
-```
-## Session 2 Overview
-1. Hands-on spatial example
-  - Discuss motivating example for data set
-2. Unique challenges of visualising map data
-3. Methods for visualising uncertainty in maps
-
-
-# Hands-on spatial example <br> Going from data to quantified uncertainty
-
-## Recently I had to move
-![](images/img4.jpg)
-## Which meant thinking about where I want to live
-![](images/img5.jpg)
-
-## Suburb spatial data
-```{r}
-#| eval: false
-
-# Get postcode data
-suburbs <- strayr::read_absmap("suburb2021")
-
-# Select just 10 or so around me
-nearby_suburbs <- c("South Yarra",
-                    "South Melbourne", 
-                    "Toorak",
-                    "Melbourne", 
-                    "Richmond", 
-                    "Prahran",
-                    "Windsor",
-                    "Middle Park",
-                    "Albert Park",
-                    "Cremorne",
-                    "Burnley",
-                    "Southbank")
-
-# clean data to just local suburbs
-my_suburbs <- suburbs |> 
-  filter(state_name_2021 == "Victoria") |>
-  mutate(suburb_name_2021 = str_remove(suburb_name_2021, " \\(Vic.\\)")) |>
-  filter(suburb_name_2021 %in% nearby_suburbs) |>
-  mutate(plot_long = cent_long,
-         plot_lat = cent_lat)
-
-# EDIT SOME SUBURB LABELS
-# Melbourne
-my_suburbs$plot_lat[4] <- my_suburbs$plot_lat[4] + 0.01
-my_suburbs$plot_long[4] <- my_suburbs$plot_long[4] - 0.005
-# Prahan
-my_suburbs$plot_lat[6] <- my_suburbs$plot_lat[6] + 0.001
-# Albert Park
-my_suburbs$plot_lat[1] <- my_suburbs$plot_lat[1] + 0.001
-my_suburbs$plot_long[1] <- my_suburbs$plot_long[1] - 0.008
-# South Melbourne
-my_suburbs$plot_long[8] <- my_suburbs$plot_long[8] + 0.001
-
-save(my_suburbs, file="session2/data/my_suburbs.rda")
-
+library(ggplot2)
+library(dplyr)
+library(ggthemes)
+library(ozmaps)
+library(sf)
+library(ggthemes)
+library(distributional)
+library(ggdibbler)
+library(ggdist)
 ```
 
-```{r}
-# load ALA data
-load("session2/data/my_suburbs.rda")
 
-# Suburb plot
-my_suburbs |>
-  ggplot() +
-  geom_sf(aes(fill=suburb_name_2021), alpha=0.7) +
-  theme_minimal() +
-  geom_text(aes(y=plot_lat, x=plot_long, label = suburb_name_2021), size=1.2) +
-  scale_fill_brewer(palette = "Set3") +
-  xlab("Longitude") + ylab("Latitude") +
-  theme(legend.position = "none")
-```
 
-Spatial data has...
-- Three components
-  - 
-- Three possible formats
-  - Point
-  - Area
-  - Line
+## I am going have to submit my thesis soon
+![](images/img06.jpg)
+
+## Which means I should think about looking for a job
+![](images/img07.jpg)
+*Note: It turns out companies do NOT like it when you tell them their creative statistics are technically fraud in your interview!*
+
+## So I have been think of expanding my search to other cities
+![](images/img08.jpg)
+
+
 
 ## But someone else's needs are more important
-![](images/img6.jpg)
+![](images/img09.jpg)
 
 ## My Dog Bosco
-![](images/img1.jpg)
+![](images/img10.jpg)
 ## Bosco's Hobbies
-![](images/img2.jpg)
+![](images/img11.jpg)
 
 ## Bosco's #1 Hobby
-![](images/img3.jpg)
+![](images/img12.jpg)
+## Bosco's #1 Hobby
+![](images/img13.jpg)
+
+## Papa Australian Government says no dogs in and out
+![](images/img14.jpg)
+
+## and Bosco has demands
+![](images/img15.jpg)
+
+## and Bosco has demands
+![](images/img16.jpg)
+
+## and Bosco has demands
+![](images/img17.jpg)
 
 
-## Data we will be working with
+## Calculating possum concentration
+:::: {.columns}
 
-```{r, Download ALA data}
-#| eval: false
-# Get possom and magpie data
-# Animal Data (or ALA)
-library(galah)
+::: {.column}
+- We have the number of possums seen in each area, as reported by local dogs.
+- The size of each area is approximately the same, so we can take the average of these values to get possum hotspots and trends 
+:::
 
-# Set up with email
-galah_config(email = "harriet.mason1@monash.edu",
-             password = "ds8AKy&zEtYNO4",
-             atlas = "Australia")
-
-# Common Brushtail Possum - Trichosurus vulpecula
-# Common Ringtail Possum - Pseudocheirus peregrinus
-# Australian Magpie - Gymnorhina tibicen
-# Magpie-Lark - Grallina cyanoleuca
-scientific_names <- c("Trichosurus vulpecula", "Pseudocheirus peregrinus")
-common_names <- c("Common Brushtail Possum", "Common Ringtail Possum")
-
-# Download ALA data
-ala_data <- galah_call() |>
-  identify(scientific_names) |>
-  filter(year >= 2015) |>
-  select(group = "basic") |>
-  collect()
-
-ala_tidy <- ala_data |>
-  filter(str_starts(scientificName, "Trichosurus") | str_starts(scientificName, "Pseudocheirus"))|>
-  select(scientificName, decimalLatitude, decimalLongitude, eventDate)
-
-#save(ala_data, file="session2/data/ala_data.rda")
-
-# check number of files
-# just grab some of the variables
-check <- ala_tidy |>
-  filter(between(decimalLatitude, -37.86016, -37.79806),
-         between(decimalLongitude, 144.9408, 145.0327)) |>
-  st_as_sf(coords = c("decimalLongitude", "decimalLatitude"), crs = subs_crs)
-
-
-# check data over suburb data
-ggplot() +
-  geom_sf(data=my_suburbs) +
-  geom_sf(data = check)
-```
-
-```{r, Clean AlA data}
-# load ALA data
-load("session2/data/ala_data.rda")
-
-ggplot(data=ala_tidy) +
-  geom_point(aes(x=decimalLongitude, y=decimalLatitude), alpha=0.1)
-
-# just grab some of the variables
-check <- ala_tidy |>
-  filter(between(decimalLatitude, -37.86016, -37.79806),
-         between(decimalLongitude, 144.9408, 145.0327)) |>
-  st_as_sf(coords = c("decimalLongitude", "decimalLatitude"), crs = subs_crs)
-
-
-# check data
-ggplot() +
-  geom_sf(data=bosco_data) +
-  geom_sf(data = check)
-```
-
+::: {.column}
+![](images/img18.jpg)
+:::
+::::
 
 ```{r}
-# Combine suburb to possum data
-genLatitude <- runif(100,-37.86016, -37.79806) #noise
-genLongitude <-  runif(100, 144.9408, 145.0327) #noise
+#| label: make-data
+Aust_map <- ozmap(x = "country")
 
+sub_map <- Aust_map |>
+  group_by(geometry) |>
+  reframe(
+    geometry = ggdibbler:::subdivide(geometry, d=c(40,20)),
+    across(everything()))
+ 
+# Set parameters to generate data
+set.seed(1)
+midx <- (112 + 155)/2
+midy <- (-44 + -9)/2+2
+noise1 <- 0.5
+noise2 <- 0.5
+n_noise = 5000
+n_midpoint = 0.2*n_noise
+n_circle = 0.2*n_noise
+clow <- 121
+chigh <- 146
+c_base1 <- sample(runif(n_circle, clow, chigh), size=n_circle,
+                  replace=TRUE)
+c_base2 <- sample(runif(n_circle, clow, chigh), size=n_circle,
+                  replace=TRUE)
+r <- 13
+cmult=0.6
+e1 <- 1
+e2 <- 2
+e3 <- 1.5
+v1 <- 1
+v2 <- 2
+v3 <- 2
+possums <- tibble(
+  x = c(runif(n_noise, 112, 155), #noise
+        rep(midx,n_midpoint)+ rnorm(n_midpoint, 0, noise1), #midpoint
+        c_base1, c_base2 # circle x values
+        ),
+  y = c(runif(n_noise, -44, -9), #noise
+        rep(midy,n_midpoint)+ rnorm(n_midpoint, 0, noise1), #midpoint
+        (midy + cmult*sqrt(r^2 - (c_base1 - midx)^2)) + rnorm(n_circle, 0, noise2),
+        (midy - cmult*sqrt(r^2 - (c_base2 - midx)^2)) + rnorm(n_circle, 0, noise2)
+  ),
+  #error = c(rep(e1, n_noise), rep(e2, n_midpoint), rep(e3, 2*n_circle)),
+  possums = c(rpois(n_noise, v1), rpois(n_midpoint, v2), rpois(2*n_circle, v3))
+)
+
+ 
+# Turn into SF and only get overlap
 # get suburb CRS
-subs_crs <- st_crs(my_suburbs)
+aust_crs <- st_crs(Aust_map)
 
 # Convert possum data to SF object
-point_data <- generated_point |>
-  st_as_sf(coords = c("decimalLongitude", "decimalLatitude"),
-             crs = subs_crs)
+possum_point <- possums |>
+  st_as_sf(coords = c("x", "y"), crs = aust_crs )
 
-# Combine suburb and possum data
-bosco_data <- st_join(my_suburbs, point_data) |>
-    na.omit()
+new_possum <- st_filter(possum_point, Aust_map, .predicate = st_intersects)
 
+subdivied_sf <- sub_map |>
+  st_as_sf(crs = aust_crs) |>
+  tibble::rowid_to_column(var = "areaID") |>
+  mutate(areaID = as.factor(areaID))
+  
+possum_data <- st_join(new_possum, subdivied_sf)
+
+possum_mean <- possum_data |>
+  as_tibble() |>
+  group_by(areaID) |>
+  summarise(possum_per_walk = mean(possums),
+            possum_se = sd(possums)/sqrt(n()),
+            dogwalks = n())
+
+possum_area_mean <- subdivied_sf |>
+  left_join(possum_mean)
+
+possum_area_mean |>
+  
+  head(5)|>
+  kbl(mean_print)
+
+```
+
+## Ideally we would just plot the original data
+- Plots of the original data can reveal it's limitations
+  - Can highlight small sample sizes, high variability, missing values, etc.
+- Understanding these limitations can prevent false conclusions
+  
+## But the original data isn't always...
+- Available
+  - e.g. anonymised data, theoretical values, etc.
+- Relevant
+  - Might need to use a sampling distribution rather than original data
+- Deterministic
+  - e.g. bounded data, estimated values, etc.
+
+
+## In this case
+```{r}
+p2 <- ggplot(possum_area_mean) +
+  geom_sf(aes(geometry=geometry, fill=possum_per_walk)) +
+  scale_fill_distiller(palette="Greens", direction=1) +
+  theme_map() 
+
+p2
+```
+## Visualisation goals
+- We need to look at the data and identify:
+  - The spatial trend (does it exist or not)
+  - The statistical strength of the spatial trend
+
+## This approach might work for
+![](images/tom.jpeg)
+
+## ...and...
+![](images/mumtext.jpeg)
+
+# ...and..
+![](images/mescam.jpeg)
+
+
+## Uncertainty visualisation should...
+:::: {.columns}
+
+::: {.column width="30%"}
+![](images/madsad.jpeg)
+:::
+
+::: {.column width="70%"}
+
+<br>
+
+1) Reinforce justified signals
+  - We want my mum to trust the results
+
+
+2) Hide signals that are just noise
+  - I don’t want to see something that isn’t there
+
+:::
+
+::::
+
+
+## Can also think of it as...
+![](images/goodtest.jpeg){fig-align="center"}
+
+
+
+
+## Going back to the example
+After we send in our data plot The Bureau of Meteorology call us and let us know that we are only looking for a trend in the average values of the counties
+
+- Need to use the sampling distribution
+  - We do not have data for the sampling distribution
+  - Usually we do not bother, instead we do something like...
+
+## Estimate the county mean
+
+```{r}
+#| include: false
+# Calculate County Mean
+mean_print <- toy_temp |> 
+  group_by(county_name) |>
+  summarise(temp_mean = mean(recorded_temp)) |>
+  as_tibble() |>
+  select(county_name, temp_mean) |>
+  head(5)
+
+toy_temp_mean <- toy_temp |> 
+  group_by(county_name) |>
+  summarise(temp_mean = mean(recorded_temp)) 
 ```
 
 ```{r}
+#| echo: true
+#| eval: false
+# Calculate County Mean
+toy_temp |> 
+  group_by(county_name) |>
+  summarise(temp_mean = mean(recorded_temp)) 
+```
 
+```{r}
+kbl(mean_print)
+```
+
+## Visualise with a choropleth map
+```{r}
+p_choro <- ggplot(toy_temp_mean) +
+  geom_sf(aes(geometry=county_geometry, fill=temp_mean)) +
+  theme_minimal() +
+  scale_fill_distiller(palette = "YlOrRd", direction= 1) +
+  xlab("Longitude") +
+  ylab("Latitude") +
+  labs(fill = "Temperature") 
+p_choro
+```
+
+## But what if the error is worse?
+:::: {.columns}
+
+::: {.column width="60%"}
+- Citizens are using some pretty old tools
+- The standard error **could** be our estimate or up to three times our estimate.
+- The Bureau wants to see both cases
+
+:::
+
+::: {.column width="40%"}
+![](images/thermo.jpeg)
+:::
+
+::::
+
+## Spot the difference
+```{r}
+# same plot twice lol
+p1 <- p_choro + ggtitle("Low Standard Error")
+p2 <- p_choro + ggtitle("High Standard Error")
+grid.arrange(p1, p2, nrow = 1)
 ```
 
 
+# How do we make an honest plot?
+
+## Solution: add an axis for uncertainty
+![](images/bivar.jpeg){fig-align="center"}
+
+## Does this work? Not really {.smaller}
+:::: {.columns}
+
+::: {.column width="30%"}
+![](images/bivarface.jpeg)
+:::
+
+::: {.column width="70%"}
+
+- Pro
+  - Included uncertainty and increased transparency
+- Cons
+  - High uncertainty signal still very visible so I am still getting scammed
+  - 2D palette is harder to read
+    - Colour is not a simple 3D space
+    - Using saturation hurts accessibility
+
+:::
+::::
+
+## Not colourblind friendly
+![](images/img19.jpg)
+
+## Aside: why doesn't this work? {.smaller}
+- Uncertainty is not just another variable…
+  - It presents an interesting perceptual problem
+- Usually do not want variables to interfere with each other
+  - In uncertainty visualisation, the opposite is true
+  - This is the core of the signal suppression approach we implement
+
+![](images/signoise.jpeg){fig-align="center"}
+
+## Solution: blend the colours together!
+![](images/vsup.jpeg){fig-align="center"}
+
+## Does this work? Kind of... {.smaller}
+:::: {.columns}
+
+::: {.column width="20%"}
+![](images/vsupface.jpeg)
+:::
+
+::: {.column width="70%"}
+- Pros
+  - Included uncertainty and increased transparency
+  - No false signals
+- Cons
+  - Still have 2D Colour palette 
+  - Standard error at which to blend colours is made up
+    - Blend at 1? 2? 4? 37?
+    - Impossible to align with hypothesis testing
+ 
+ 
+:::
+
+::::
+
+## Solution: simulate a sample
+
+![](images/choro.jpeg){fig-align="center"}
+
+## Does this work? Almost! {.smaller}
+:::: {.columns}
+
+::: {.column width="25%"}
+![](images/sampleface.jpeg)
+:::
+
+::: {.column width="70%"}
+- Pros
+  - Included uncertainty 
+  - High uncertainty interferes with reading of plot (?)
+  - 1D colour palette 
+
+- Cons
+  - Nightmare to make
+
+:::
+::::
+
+# Why are the plots hard to make?
+
+## Storing uncertain data
+
+::: {.columns}
+
+::: {.column width="50%"}
+
+![](images/dibble.jpeg){fig-align="center"}
+
+:::
+
+::: {.column width="50%"}
+- Main issues stem from difficulties to come from storing uncertain data
+- Best to represent uncertain data as a distribution
+  - That distribution should take up one cell
+  - Set up a vectorised distribution object?
+
+:::
+
+::::
 
 
-## Ways of plotting spatial data
-- Not uncommon for maps to warp the fixed elements, or get creative and add stuff 
-    - hex plots
-    - cartogram
-    - grid layout
-    - glyph maps
 
-## Popular packages for visualising uncertainty in maps
-Different packages require different input and cleaning processes
-- Vizumap: distribution as a q function
-- ggdibbler: distribution from distributional
-- biscale: estimate and standard error as two variables
+## Thank god for `distributional`
 
-## Work through example with ggdibbler
+```{r}
+#| echo: true
+toy_temp_est <- toy_temp |> 
+  group_by(county_name) |>
+  summarise(temp_dist = dist_normal(mu = mean(recorded_temp),
+                                    sigma = sd(recorded_temp)/sqrt(n())))
+```
 
-## Previously mentioned uncertainty in map contexts
-- Assumption violations
-- Missing data
-  - animals need to be seen by people
-    - locations with people
-    - size of animal
-    - time of day
-- Measurement error
-  - I know ALA round their data to stop people from finding endangered animals
-    - Sugar gliders are pets in america (so weird) which I found out from a random podcast
-      - I don't think they are the australian variety though
+```{r}
+toy_temp_est |> 
+  as_tibble() |>
+  select(county_name, temp_dist) |>
+  head(5) |>
+  kbl()
+```
 
-## Additional sources of uncertainty in spatial cases
-- Aggregation
-  - e.g. data summarised for a specific region
+## What does it do?
 
-## Going from data to quantified uncertainty
-- Methods to arrive at quantified uncertainty
-    - Bootstrapping
-    - Theoretical distribution (assumed normal?)
+- `distributional` lets you store distributions in a `tibble` as distribution objects
 
-## Spatial data with an uncertainty component
+```{r}
+#| echo: true
+
+class(toy_temp_est$temp_dist)
+```
+
+- Can also mix different distributions together (don't all need to be the same family)
+- Can use a sample rather than a theoretical distribution
+  - e.g. bootstrapping
 
 
 
-## Why such a focus on spatial visualisations?
+## What if we don't use distributional? {.smaller}
+- Existing tidy data structures are not great for uncertain data
+- e.g. `Vizumap` 
+  - Makes Bivariate maps and Pixel (sample) maps
+  - Package is designed specifically for uncertainty
+- Issues
+  - `ggplot2` flexibility is lost
+    - e.g. you can only use one of three specific palettes
+  - *Very* computationally expensive
+    - A simple map can take over a minute to run
+  - Need to make every component separately then combine
 
-Spatial case is a good example to work through because the aesthetics we have to express estimates are limited-
-- Variables that are…
-    - Fixed = 
-        - position
-        - size
-        - shape
-    - Variables (all kind of change the same thing)
-        - colour / fill
-        - alpha (transparency) - indistinguishble from changing the colour value tbh
+## Code to make pixel map {fig-align="center"}
+![](images/pixel.jpeg){fig-align="center"}
+
+## Ideal pixelation map code
+- the `ggplot` recognises the random variable input, and changes the visualisation accordingly
+- Again, touch as few `ggplot` settings as possible
+
+```{r}
+#| eval: false
+#| echo: true
+# Psudo Code
+ggplot(data) |>
+  geom_sf(aes(geometry = geometry,
+              fill = random_variable)) 
+```
+
+## `Vizumap` code
+```{r}
+#| eval: false
+#| echo: true
+
+# load the package
+library(Vizumap)
+library(sf)
+sf_use_s2(FALSE)
+
+# Step 1: Format data using bespoke data formatting function
+data <- read.uv(data = original_data, 
+                estimate = "mean", 
+                error = "standard_error")
+
+# Step 2: Pixelate the shapefile
+pixelation <- pixelate(geoData = geometry_data, 
+                       id = "ID", 
+                       # improved - set number of pixels
+                       pixelSize = 100)
+
+
+# Step 3: Build pixel map
+pixel_map <- build_pmap(data = data, 
+                         distribution = "normal", 
+                         pixelGeo = pixelation, 
+                         id = "ID", 
+                         # You can only use a set palette
+                         palette = "Oranges"
+                         border = geometry_data)
+
+# Step 4: Print pixel map
+view(pixel_map)
+```
+
+
+## Can we plot the pixel map now?
+- Have tidy format for distributions
+- Now need to extend `ggplot2` to implement it
+
+## `ggplot2` uses the grammar of graphics
+
+![](images/gog1.jpg){fig-align="center"}
+
+
+## It is designed to take in data
+
+![](images/gog3.jpg){fig-align="center"}
+
+## Not theoretical distributions
+
+![](images/gog4.jpg){fig-align="center"}
+
+## This is what `ggdibbler` is for
+
+![](images/gog5.jpg){fig-align="center"}
+
+
+# `ggdibbler`
+
+## The `ggdibbler` package
+::: {.columns}
+
+::: {.column width="40%"}
+
+![](images/gglogo2.png){fig-align="center"}
+
+:::
+
+::: {.column width="50%"}
+- Named after the Australian dibble animal
+  - Wanted it to be next to `ggdist`alphabetically in package list
+    - ggdist visualises distributions (not signal supression)
+  - dibble = distributional tibble was an accident
+
+:::
+
+::::
+
+
+## `ggdibbler` Example
+
+```{r}
+#| echo: true
+#| fig-align: center 
+
+library(ggdibbler)
+toy_temp_dist |> 
+  ggplot() + 
+  geom_sf_sample(aes(geometry = county_geometry,
+                     fill=temp_dist))
+```
+
+## Wow, look at that software go
+
+```{r}
+#| echo: true
+#| fig-align: center 
+ggplot(toy_temp_dist) +
+  geom_sf_sample(aes(geometry=county_geometry, fill=temp_dist),  linewidth=0, n=7) +
+  geom_sf(aes(geometry = county_geometry), fill=NA, linewidth=0.5, colour="white") +
+  theme_minimal() +
+  scale_fill_distiller(palette = "YlOrRd", direction= 1) +
+  xlab("Longitude") +
+  ylab("Latitude") +
+  labs(fill = "Temperature") +
+  ggtitle("A super cool and customised plot")
+
+```
+
+## Wow, look at that software go x2
+
+```{r}
+#| echo: true
+#| fig-align: center 
+ggplot(toy_temp_dist) +
+  geom_sf_sample(aes(geometry=county_geometry, fill=temp_dist),  linewidth=0, n=7) +
+  geom_sf(aes(geometry = county_geometry), fill=NA, linewidth=0.5, colour="white") +
+  theme_minimal() +
+  scale_fill_distiller(palette = "YlOrRd", direction= 1) +
+  xlab("Longitude") +
+  ylab("Latitude") +
+  labs(fill = "Temperature") +
+  ggtitle("A super cool and customised plot")
+
+```
+
+## `ggdibbler` Future Plans {.smaller}
+- Implement `ggdibbler` variations of other `geom_*()` functions
+  - e.g. `geom_point()`, etc.
+  - currently only has one function (I just came back from leave)
+- Might implement VSUP into the package
+  - `ggplot2` was *not* designed for accessing colour space directly
+- Integrate `dibble` object so that `geom_sf()` automatically does `geom_sf_sample()` if you pass a distribution in
+
+## `ggdibbler` Future Plans {.smaller}
+![](images/github.png){fig-align="center"}
+
+## If you care about software
+![](images/ggsite.png){fig-align="center"}
+
+## If you care about theory
+![](images/papersite.png){fig-align="center"}
+
+
+# Cool Stuff in the Branch
+## Scatter plot
+
+```{r}
+#| label: scatterplots
+# Scatter plot
+# Data
+set.seed(7)
+scatter_data <- data.frame(xmean = 1:5,
+                           ymean = c(1.5, 2, 2.5, 3.5, 4.5),
+                           xse = c(1.5, 2, 2, 3, 3),
+                           yse = c(1, 0.5, 1, 1.5, 0.75)) |>
+  mutate(xdist = distributional::dist_normal(xmean, xse),
+         ydist = distributional::dist_normal(ymean, yse))
+
+# ggplot
+p1 <- ggplot(data = scatter_data) + 
+  geom_point(aes(x = xmean, y=ymean), colour="royalblue4",size = 2)+
+  labs(x = "X Estimate", y = "Y Estimate") +
+  theme_few()
+
+# ggdibber
+p2 <- ggplot(data = scatter_data) + 
+  ggdibbler:::stat_sample(aes(xdist = xdist, ydist = ydist), 
+              colour="royalblue1", size = 0.1, n=300)+
+  labs(x = "X Estimate", y = "Y Estimate") +
+  theme_few()
+
+
+# Both
+p3 <- ggplot(data = scatter_data) + 
+  stat_sample(aes(xdist = xdist, ydist = ydist), 
+              colour="royalblue1", size = 0.1, n=300) + 
+  geom_point(aes(x = xmean, y=ymean), colour="royalblue4", size = 2) +
+  labs(x = "X Estimate", y = "Y Estimate") +
+  theme_few()
+
+```
+
+:::: {.columns}
+
+::: {.column}
+#### Bare bones `ggplot` code {.smaller}
+::: {style="font-size: 70%;"}
+```{r}
+#| label: ggvsgg1a
+#| echo: true
+#| eval: false
+#| code-fold: false
+
+ggplot() + 
+  geom_point(data = scatter_data, 
+             aes(x = xmean, y=ymean))
+  
+```
+:::
+```{r}
+p1
+```
+:::
+
+::: {.column}
+#### Bare bones `ggdibbler` code {.smaller}
+::: {style="font-size: 70%;"}
+```{r}
+#| label: ggvsgg1b
+#| echo: true
+#| eval: false
+#| code-fold: false
+
+ggplot() + 
+  stat_sample(data = scatter_data, 
+              aes(x = xdist, y = ydist), , n=300)
+```
+:::
+```{r}
+p2
+```
+
+:::
+::::
+
+## Both Scatter Plots
+```{r}
+p3
+```
+
+
+## Density plot
+
+```{r}
+#| label: densityplots
+# Data
+set.seed(1)
+density_data <- data.frame(xmean = rnorm(15),
+                           xse = rexp(15,3)) |>
+  mutate(xdist = distributional::dist_normal(xmean, xse))
+
+
+# ggplot of density
+pa <- ggplot(data = density_data, aes(x=xmean)) +
+  geom_density(colour="indianred4") +
+  #geom_rug(alpha=0.7, colour="indianred4") + 
+  coord_cartesian(xlim =c(-3,3), ylim=c(0,0.7)) +
+  labs(x = "X Estimate", y = "Density") +
+  theme_few()
+
+
+# ggdibbler
+  # make data
+fakedata <- ggdibbler:::sample_expand(data = density_data, times=100) |>
+  select(-xdist) |>
+  rename("xdist" = "x")
+
+  # make plot
+pb <- ggplot(data = fakedata, aes(x=xdist, group=distID)) +
+  geom_density(linewidth = 0.1, colour="indianred1") +
+  coord_cartesian(xlim =c(-3,3), ylim=c(0,0.7)) +
+  labs(x = "X Estimate", y = "Density") +
+  theme_few()
+
+
+# Both
+
+pc <- ggplot(data = fakedata, aes(x=xdist, group=distID)) +
+  geom_density(colour="indianred1", linewidth = 0.1) +
+  geom_density(data = density_data, aes(x=xmean), inherit.aes = FALSE,
+               colour="indianred4", linewidth = 1.5)+
+  coord_cartesian(xlim =c(-3,3), ylim=c(0,0.7)) +
+  labs(x = "X Estimate", y = "Density") +
+  theme_few()
+
+```
+
+:::: {.columns}
+
+::: {.column}
+#### Bare bones `ggplot` code {.smaller}
+::: {style="font-size: 70%;"}
+```{r}
+#| label: ggvsgg2a
+#| echo: true
+#| eval: false
+#| code-fold: false
+
+ggplot() + 
+  geom_density(data = density_data, aes(x=xmean)) 
+  
+```
+:::
+```{r}
+pa
+```
+:::
+
+::: {.column}
+#### Bare bones `ggdibbler` code {.smaller}
+::: {style="font-size: 70%;"}
+```{r}
+#| label: ggvsgg2b
+#| echo: true
+#| eval: false
+#| code-fold: false
+
+ggplot() + 
+  stat_density_sample(data = density_data, 
+                      aes(x=xdist), n=100) 
+```
+:::
+```{r}
+pb
+```
+
+:::
+::::
+
+## Both Density Plots
+```{r}
+pc
+```
+
+## `ggdist` vs `ggdibbler`
+
+:::: {.columns}
+
+::: {.column}
+#### Bare bones `ggdist` code {.smaller}
+::: {style="font-size: 70%;"}
+```{r}
+#| label: ggdist
+#| echo: true
+#| eval: false
+#| code-fold: false
+ggplot() +
+  stat_slab(data = density_data, 
+            aes(xdist = xdist, y=group)) 
+  theme_ggdist()
+```
+:::
+```{r}
+ggplot(data = density_data) +
+  stat_slab(aes(xdist = xdist, y=as.factor(xmean)), color = "indianred4", 
+            fill = "indianred1", height =15, alpha=0.5) +
+  coord_cartesian(xlim =c(-3,3))+
+  labs(x = "X Estimate") +
+  theme_ggdist() +
+  theme(axis.text.y = element_blank(), axis.title.y = element_blank(),
+        axis.line.y = element_blank())
+```
+:::
+
+::: {.column}
+#### Bare bones `ggdibbler` code {.smaller}
+::: {style="font-size: 70%;"}
+```{r}
+#| label: ggdist2
+#| echo: true
+#| eval: false
+#| code-fold: false
+
+ggplot() + 
+  stat_density_sample(data = density_data, 
+  aes(x=xdist), n=100) 
+```
+:::
+```{r}
+pb
+```
+
+:::
+::::
 
 
 
-## Goal of a spatial visualisation
-
-## Typical spatial visualisations
-
-## Existing approaches for spatial visualisation
-
-## Topic 3: Methods for visualising uncertainty in maps 
-
-Go through some popular packages. Show what format the data needs to be in. Show how to make plots using this data format. 
+![](images/img20.jpg)
 
 
-## Input and cleaning processes for uncertain data
+# End
 
-## Translating between different data types
-
-## Creating maps with uncertain data
-
-Spatial cases
-- Choropleth map
-    - ggplot2
-- Bivar & VSUP
-    - kind of made up with no obvious way to align results with hypothesis testing
-    - 2D palette
-    - vizumap, biscale, ggdibbler
-- Pixel maps
-    - ggdibbler and vizumap methods
-- Glyph maps
-    - vizumap
+```{r, include=FALSE, eval=FALSE}
+library(spelling)
+qmd <- "presentation.qmd"
+ignore <- readLines("WORDLIST")
+check_spelling <- spell_check_files(
+  qmd,
+  ignore = ignore,
+  lang = "en_GB"
+)
+if (nrow(check_spelling) > 0) {
+  print(check_spelling)
+  stop("Check spelling in Qmd files!")
+}
+```
 
 
