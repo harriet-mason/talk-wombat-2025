@@ -645,7 +645,7 @@ possum_dist_df |>
                      fill=possum_mean)) +
   scale_fill_distiller(palette="Greens", direction=1) +
   labs(fill = "Possums/Walk") +
-  theme_map() 
+  theme_minimal() 
 ```
 :::
 
@@ -668,7 +668,7 @@ possum_dist_df |>
                      fill=possum_dist)) +
   scale_fill_distiller(palette="Greens", direction=1) +
   labs(fill = "Possums/Walk") +
-  theme_map() 
+  theme_minimal() 
 ```
 :::
 
