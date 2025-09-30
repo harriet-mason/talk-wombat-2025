@@ -44,12 +44,11 @@ knitr::opts_chunk$set(
 
 options(
   dplyr.print_min = 6, 
-  dplyr.print_max = 6
-)
-
-options(digits=3, 
-        repr.plot.width=15,
-        repr.plot.height=8)
+  dplyr.print_max = 6,
+  digits=3,
+  repr.plot.width=15,
+  repr.plot.height=8,
+  message= FALSE)
 
 library(tidyverse)
 library(ggplot2)
@@ -61,6 +60,7 @@ library(ggthemes)
 library(distributional)
 library(ggdibbler)
 library(ggdist)
+library(kableExtra)
 ```
 
 
@@ -86,9 +86,8 @@ library(ggdist)
 ![](images/img11.jpg)
 
 ## Bosco's #1 Hobby
-![](images/img12.jpg)
-## Bosco's #1 Hobby
-![](images/img13.jpg)
+![](images/img12.jpg) 
+
 
 ## Papa Australian Government says no dogs in and out
 ![](images/img14.jpg)
@@ -108,7 +107,12 @@ library(ggdist)
 
 ::: {.column}
 - We have the number of possums seen in each area, as reported by local dogs.
-- The size of each area is approximately the same, so we can take the average of these values to get possum hotspots and trends 
+- The dogs have requested to maintain their anonymity for data privacy reasons
+  - We have been given:
+    - The average number of possums seen per walk
+    - The standard error on that estimate
+    - The number of walks that contributed to that average
+
 :::
 
 ::: {.column}
@@ -116,6 +120,7 @@ library(ggdist)
 :::
 ::::
 
+# Lets check our data
 ```{r}
 #| label: make-data
 Aust_map <- ozmap(x = "country")
@@ -184,25 +189,35 @@ possum_data <- st_join(new_possum, subdivied_sf)
 possum_mean <- possum_data |>
   as_tibble() |>
   group_by(areaID) |>
-  summarise(possum_per_walk = mean(possums),
+  summarise(possum_mean = mean(possums),
             possum_se = sd(possums)/sqrt(n()),
-            dogwalks = n())
+            ndogwalks = n()) 
 
 possum_area_mean <- subdivied_sf |>
-  left_join(possum_mean)
-
-possum_area_mean |>
-  
-  head(5)|>
-  kbl(mean_print)
+  left_join(possum_mean) |>
+  na.omit() |>
+  select(-NAME)
 
 ```
+
+## We need to identify the hot spots and spatial trends using a visualisation
+![](images/bosco.jpeg)
+*Bosco doesnt understand math, he is literally a dog*
 
 ## Ideally we would just plot the original data
 - Plots of the original data can reveal it's limitations
   - Can highlight small sample sizes, high variability, missing values, etc.
 - Understanding these limitations can prevent false conclusions
-  
+
+```{r}
+#| label: mean-data
+possum_area_mean |>
+  as_tibble() |>
+  select(-geometry) |>
+  head(5)|>
+  kbl()
+```
+
 ## But the original data isn't always...
 - Available
   - e.g. anonymised data, theoretical values, etc.
@@ -212,31 +227,32 @@ possum_area_mean |>
   - e.g. bounded data, estimated values, etc.
 
 
-## In this case
-```{r}
-p2 <- ggplot(possum_area_mean) +
-  geom_sf(aes(geometry=geometry, fill=possum_per_walk)) +
-  scale_fill_distiller(palette="Greens", direction=1) +
-  theme_map() 
-
-p2
-```
 ## Visualisation goals
-- We need to look at the data and identify:
-  - The spatial trend (does it exist or not)
-  - The statistical strength of the spatial trend
+- We need to communicate the possum clustering so that all decision makers involved in moving understand
+  - The spatial trend and hot spots
+- We also need to know how much we can trust the visualisation
+  - i.e. it should communicate the statistical strength of these spatial trends
+  - Our cost is high, we are literally moving home
+  
 
-## This approach might work for
+## This includes
 ![](images/tom.jpeg)
-
-## ...and...
-![](images/mumtext.jpeg)
+*Tom is just a guy, we don't need to think too hard about him*
 
 # ...and..
 ![](images/mescam.jpeg)
+*I make rash decisions and lose a lot of money because of it*
+
+## And also...
+![](images/mum2.jpeg)
+
+## Wait sorry, this is more realistic
+![](images/mumtext.jpeg)
+
+*Mum needs an overwhelming amount of evidence to agree*
 
 
-## Uncertainty visualisation should...
+## Therefore an uncertainty visualisation should...
 :::: {.columns}
 
 ::: {.column width="30%"}
@@ -248,11 +264,11 @@ p2
 <br>
 
 1) Reinforce justified signals
-  - We want my mum to trust the results
+  - The signal should convey its strength, my mum to trust the results
 
 
 2) Hide signals that are just noise
-  - I don’t want to see something that isn’t there
+  - I don’t even want to **see** something that isn’t there (or I will fall for another scam)
 
 :::
 
@@ -263,86 +279,71 @@ p2
 ![](images/goodtest.jpeg){fig-align="center"}
 
 
-
-
-## Going back to the example
-After we send in our data plot The Bureau of Meteorology call us and let us know that we are only looking for a trend in the average values of the counties
-
-- Need to use the sampling distribution
-  - We do not have data for the sampling distribution
-  - Usually we do not bother, instead we do something like...
-
-## Estimate the county mean
-
-```{r}
-#| include: false
-# Calculate County Mean
-mean_print <- toy_temp |> 
-  group_by(county_name) |>
-  summarise(temp_mean = mean(recorded_temp)) |>
-  as_tibble() |>
-  select(county_name, temp_mean) |>
-  head(5)
-
-toy_temp_mean <- toy_temp |> 
-  group_by(county_name) |>
-  summarise(temp_mean = mean(recorded_temp)) 
-```
-
-```{r}
-#| echo: true
-#| eval: false
-# Calculate County Mean
-toy_temp |> 
-  group_by(county_name) |>
-  summarise(temp_mean = mean(recorded_temp)) 
-```
-
-```{r}
-kbl(mean_print)
-```
-
 ## Visualise with a choropleth map
 ```{r}
-p_choro <- ggplot(toy_temp_mean) +
-  geom_sf(aes(geometry=county_geometry, fill=temp_mean)) +
-  theme_minimal() +
-  scale_fill_distiller(palette = "YlOrRd", direction= 1) +
-  xlab("Longitude") +
-  ylab("Latitude") +
-  labs(fill = "Temperature") 
-p_choro
+#| label: choropelethmap
+p1 <- ggplot(possum_area_mean) +
+  geom_sf(aes(geometry=geometry, fill=possum_mean)) +
+  scale_fill_distiller(palette="Greens", direction=1) +
+  theme_map() 
+p1
 ```
+
+
+## Visualise with a choropleth map
+The size of each area is approximately the same, so we can just use a choropleth map
+```{r}
+#| label: choroplethmap
+
+pchoro <- ggplot(possum_area_mean) +
+  geom_sf(aes(geometry=geometry, fill=possum_mean)) +
+  scale_fill_distiller(palette="Greens", direction=1) +
+  labs(fill = "Possums/Walk") +
+  theme_map() 
+pchoro
+```
+
 
 ## But what if the error is worse?
 :::: {.columns}
 
 ::: {.column width="60%"}
-- Citizens are using some pretty old tools
-- The standard error **could** be our estimate or up to three times our estimate.
-- The Bureau wants to see both cases
+- We get reports that dogs have been inflating their possum numbers
+  - They are desperate to have Bosco move to their neighbourhood
+  - We estimate work out that our current standard error is likely the lower bound
+  - However, the upper bound could be *three times* that amount.
+  - We need to see both scenarios to make an informed decision
 
 :::
 
 ::: {.column width="40%"}
-![](images/thermo.jpeg)
+![](images/kingbosco.jpeg)
 :::
 
 ::::
 
 ## Spot the difference
+
+:::: {.columns}
 ```{r}
+#| label: choropleth1
 # same plot twice lol
-p1 <- p_choro + ggtitle("Low Standard Error")
-p2 <- p_choro + ggtitle("High Standard Error")
-grid.arrange(p1, p2, nrow = 1)
+pchoro + ggtitle("Low Standard Error")
 ```
-
-
-# How do we make an honest plot?
+::: {.column}
+```{r}
+#| label: choropleth2
+# same plot twice lol
+pchoro + ggtitle("High Standard Error")
+```
+:::
+::::
 
 ## Solution: add an axis for uncertainty
-![](images/bivar.jpeg){fig-align="center"}
+```{r}
+#| label: Bivar
+
+```
 
 ## Does this work? Not really {.smaller}
 :::: {.columns}
@@ -358,8 +359,6 @@ grid.arrange(p1, p2, nrow = 1)
 - Cons
   - High uncertainty signal still very visible so I am still getting scammed
   - 2D palette is harder to read
-    - Colour is not a simple 3D space
-    - Using saturation hurts accessibility
 
 :::
 ::::
@@ -367,17 +366,49 @@ grid.arrange(p1, p2, nrow = 1)
 ## Not colourblind friendly
 ![](images/img19.jpg)
 
+## Not colourblind friendly
+![](images/susan.jpeg)
+
+## Does this work? Not really {.smaller}
+:::: {.columns}
+
+::: {.column width="30%"}
+![](images/bivar2.jpeg)
+:::
+
+::: {.column width="70%"}
+
+- Pro
+  - Included uncertainty and increased transparency
+- Cons
+  - High uncertainty signal still very visible so I am still getting scammed
+  - 2D palette is harder to read
+    - Colour is not a simple 3D space
+    - Using saturation hurts accessibility
+    - Pain to make 
+:::
+::::
+
 ## Aside: why doesn't this work? {.smaller}
 - Uncertainty is not just another variable…
   - It presents an interesting perceptual problem
 - Usually do not want variables to interfere with each other
   - In uncertainty visualisation, the opposite is true
-  - This is the core of the signal suppression approach we implement
+  - We *want* the uncertainty to interfere with our ability to read the signal
+  - Otherwise we will can - and do - ignore it
+  
+## Signal supression princples
+ - This is the core of the signal suppression approach we implement in `ggdibbler`
+ - The noise needs to make the statistic harder to extract
 
 ![](images/signoise.jpeg){fig-align="center"}
 
+
 ## Solution: blend the colours together!
-![](images/vsup.jpeg){fig-align="center"}
+```{r}
+#| label: VSUP
+
+```
 
 ## Does this work? Kind of... {.smaller}
 :::: {.columns}
@@ -392,10 +423,8 @@ grid.arrange(p1, p2, nrow = 1)
   - No false signals
 - Cons
   - Still have 2D Colour palette 
-  - Standard error at which to blend colours is made up
-    - Blend at 1? 2? 4? 37?
-    - Impossible to align with hypothesis testing
- 
+  - Standard error at which to blend colours is not intuitive??
+  - Pain to make
  
 :::
 
@@ -403,7 +432,31 @@ grid.arrange(p1, p2, nrow = 1)
 
 ## Solution: simulate a sample
 
-![](images/choro.jpeg){fig-align="center"}
+```{r}
+#| label: pixela
+#| message: false
+pixela <- ggplot(possum_area_mean) +
+  geom_sf_sample(aes(geometry=geometry, 
+                     fill=dist_normal(possum_mean, possum_se))) +
+  scale_fill_distiller(palette="Greens", direction=1) +
+  labs(fill = "Possums/Walk") +
+  theme_map() 
+pixela
+
+```
+
+```{r}
+#| label: pixelb
+#| message: false
+pixelb <- ggplot(possum_area_mean) +
+  geom_sf_sample(aes(geometry=geometry, 
+                     fill=dist_normal(possum_mean, 3*possum_se))) +
+  scale_fill_distiller(palette="Greens", direction=1) +
+  labs(fill = "Possums/Walk") +
+  theme_map() 
+pixelb
+
+```
 
 ## Does this work? Almost! {.smaller}
 :::: {.columns}
@@ -419,36 +472,54 @@ grid.arrange(p1, p2, nrow = 1)
   - 1D colour palette 
 
 - Cons
-  - Nightmare to make
+  - Pain to make
 
 :::
 ::::
 
 # Why are the plots hard to make?
 
-## Storing uncertain data
+## Uncertainty visualisation is a torture exercise
+- Existing packages take uncertainty in basically any format
+  - quantile function from `qnorm`
+  - `estimate` and `error` as two separate variables
+  - a distribution from `distributional`
+- Existing packages are difficult to integrate into the `ggplot` workflow
+  - Often require using bespoke data wrangling functions that are run separately to the plots
+  - The code can be finicky and often the examples don't run
 
-::: {.columns}
+## Ideal uncertainty map code
+- the `ggplot` recognises the random variable input, and changes the visualisation accordingly
+- I want to touch as few `ggplot` settings as possible
 
-::: {.column width="50%"}
+```{r}
+#| eval: false
+#| echo: true
+# Psudo Code
+ggplot(data) |>
+  geom_sf(aes(geometry = geometry,
+              fill = random_variable)) 
+```
 
-![](images/dibble.jpeg){fig-align="center"}
+## `ggplot2` uses the grammar of graphics
 
-:::
+![](images/gog1.jpg){fig-align="center"}
 
-::: {.column width="50%"}
-- Main issues stem from difficulties to come from storing uncertain data
-- Best to represent uncertain data as a distribution
-  - That distribution should take up one cell
-  - Set up a vectorised distribution object?
+## It is designed to take in data
 
-:::
+![](images/gog3.jpg){fig-align="center"}
 
-::::
+## Not theoretical distributions
+
+![](images/gog4.jpg){fig-align="center"}
+
+## This is what `ggdibbler` is for
+
+![](images/gog5.jpg){fig-align="center"}
 
 
 
-## Thank god for `distributional`
+## `ggdibbler` is built on top of `distributional`
 
 ```{r}
 #| echo: true
@@ -466,7 +537,7 @@ toy_temp_est |>
   kbl()
 ```
 
-## What does it do?
+## 
 
 - `distributional` lets you store distributions in a `tibble` as distribution objects
 
@@ -481,92 +552,9 @@ class(toy_temp_est$temp_dist)
   - e.g. bootstrapping
 
 
-
-## What if we don't use distributional? {.smaller}
-- Existing tidy data structures are not great for uncertain data
-- e.g. `Vizumap` 
-  - Makes Bivariate maps and Pixel (sample) maps
-  - Package is designed specifically for uncertainty
-- Issues
-  - `ggplot2` flexibility is lost
-    - e.g. you can only use one of three specific palettes
-  - *Very* computationally expensive
-    - A simple map can take over a minute to run
-  - Need to make every component separately then combine
-
-## Code to make pixel map {fig-align="center"}
-![](images/pixel.jpeg){fig-align="center"}
-
-## Ideal pixelation map code
-- the `ggplot` recognises the random variable input, and changes the visualisation accordingly
-- Again, touch as few `ggplot` settings as possible
-
-```{r}
-#| eval: false
-#| echo: true
-# Psudo Code
-ggplot(data) |>
-  geom_sf(aes(geometry = geometry,
-              fill = random_variable)) 
-```
-
-## `Vizumap` code
-```{r}
-#| eval: false
-#| echo: true
-
-# load the package
-library(Vizumap)
-library(sf)
-sf_use_s2(FALSE)
-
-# Step 1: Format data using bespoke data formatting function
-data <- read.uv(data = original_data, 
-                estimate = "mean", 
-                error = "standard_error")
-
-# Step 2: Pixelate the shapefile
-pixelation <- pixelate(geoData = geometry_data, 
-                       id = "ID", 
-                       # improved - set number of pixels
-                       pixelSize = 100)
-
-
-# Step 3: Build pixel map
-pixel_map <- build_pmap(data = data, 
-                         distribution = "normal", 
-                         pixelGeo = pixelation, 
-                         id = "ID", 
-                         # You can only use a set palette
-                         palette = "Oranges"
-                         border = geometry_data)
-
-# Step 4: Print pixel map
-view(pixel_map)
-```
-
-
 ## Can we plot the pixel map now?
 - Have tidy format for distributions
 - Now need to extend `ggplot2` to implement it
-
-## `ggplot2` uses the grammar of graphics
-
-![](images/gog1.jpg){fig-align="center"}
-
-
-## It is designed to take in data
-
-![](images/gog3.jpg){fig-align="center"}
-
-## Not theoretical distributions
-
-![](images/gog4.jpg){fig-align="center"}
-
-## This is what `ggdibbler` is for
-
-![](images/gog5.jpg){fig-align="center"}
-
 
 # `ggdibbler`
 
@@ -645,8 +633,6 @@ ggplot(toy_temp_dist) +
   - `ggplot2` was *not* designed for accessing colour space directly
 - Integrate `dibble` object so that `geom_sf()` automatically does `geom_sf_sample()` if you pass a distribution in
 
-## `ggdibbler` Future Plans {.smaller}
-![](images/github.png){fig-align="center"}
 
 ## If you care about software
 ![](images/ggsite.png){fig-align="center"}
@@ -889,8 +875,12 @@ pb
 
 
 
-![](images/img20.jpg)
+## `ggdibbler` Future Plans {.smaller}
+![](images/github.png){fig-align="center"}
 
+
+## Bye Bye
+![](images/img13.jpg)
 
 # End
 
