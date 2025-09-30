@@ -113,19 +113,18 @@ library(kableExtra)
 ## Calculating possum concentration
 :::: {.columns}
 
-::: {.column width=20%}
+::: {.column width=80%}
 - We have the number of possums seen in each area, as reported by local dogs.
 - The dogs have requested to maintain their anonymity for data privacy reasons
   - We have been given:
     - The average number of possums seen per walk
     - The standard error on that estimate
     - The number of walks that contributed to that average
-
 :::
 
 ::: {.column width=20%}
 
-![](images/img18.jpg){width=100%}
+![](images/img18.jpg)
 
 :::
 ::::
@@ -294,9 +293,9 @@ possum_area_mean |>
 ## Can also think of it as...
 ![](images/goodtest.jpeg){fig-align="center"}
 
-# Ideally we would just plot the original data {.smaller}
+# Ideally we would just plot the original data 
 
-### But the original data isn't always...
+## But the original data isn't always...
 - Available
   - e.g. anonymised data, theoretical values, etc.
 - Relevant
@@ -318,7 +317,7 @@ pchoro <- ggplot(possum_area_mean) +
 pchoro
 ```
 
-## But what if the error is worse? 
+## But what if the error is worse? {.smaller}
 :::: {.columns}
 
 ::: {.column}
@@ -466,7 +465,7 @@ pixelb <- ggplot(possum_area_mean) +
                      fill=dist_normal(possum_mean, 6*possum_se))) +
   scale_fill_distiller(palette="Greens", direction=1) +
   labs(fill = "Possums/Walk") +
-  theme_minimal() + ggtitle("Low Standard Error")
+  theme_minimal() + ggtitle("High Standard Error")
 pixelb
 
 ```
@@ -476,7 +475,7 @@ pixelb
 
 # Why are the plots hard to make?
 
-## Unfriendly environment 
+## Not tibble friendly
 - Existing packages take uncertainty in basically any format
   - quantile function from `qnorm`
   - `estimate` and `error` as two separate variables
@@ -579,6 +578,8 @@ class(possum_dist_df$possum_dist)
 
 #### `ggplot` code
 
+::: {style="font-size: 70%;"}
+
 ```{r}
 #| label: ggplot1a
 #| echo: true
@@ -591,14 +592,17 @@ possum_dist_df |>
                      fill=possum_mean)) +
   scale_fill_distiller(palette="Greens", direction=1) +
   labs(fill = "Possums/Walk") +
-  theme_map() 
+  theme_minimal()  
 ```
+
+:::
 
 :::
 
 ::: {.column}
 #### `ggdibbler` code
 
+::: {style="font-size: 70%;"}
 ```{r}
 #| label: ggdibbler1b
 #| echo: true
@@ -612,9 +616,10 @@ possum_dist_df |>
                      fill=possum_dist)) +
   scale_fill_distiller(palette="Greens", direction=1) +
   labs(fill = "Possums/Walk") +
-  theme_map() 
+  theme_minimal() 
 
 ```
+:::
 :::
 ::::
 
@@ -626,7 +631,7 @@ possum_dist_df |>
 
 
 #### `ggplot` code
-
+::: {style="font-size: 70%;"}
 ```{r}
 #| label: ggplotranda
 #| echo: true
@@ -642,11 +647,14 @@ possum_dist_df |>
   labs(fill = "Possums/Walk") +
   theme_map() 
 ```
+:::
 
 :::
 
 ::: {.column}
 #### `ggdibbler` code
+
+::: {style="font-size: 70%;"}
 
 ```{r}
 #| label: ggplotrandb
@@ -662,6 +670,8 @@ possum_dist_df |>
   labs(fill = "Possums/Walk") +
   theme_map() 
 ```
+:::
+
 :::
 ::::
 
